@@ -1,43 +1,34 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.BearerToken;
-using Microsoft.AspNetCore.HttpOverrides;
+
+
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-{
-    options.ForwardedHeaders =
-        ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-
-    // Clear the default loopback-only restrictions because NPM usually runs
-    // in a separate Docker container or on another internal IP
-    options.KnownNetworks.Clear();
-    options.KnownProxies.Clear();
-});
 
 builder.Services.AddControllers();
 
-builder.Services.AddAuthentication(options =>
-    {
-        // Default scheme for authenticating API calls from MAUI
-        options.DefaultScheme = BearerTokenDefaults.AuthenticationScheme;
-        // Temporary cookie scheme used only while redirecting to/from Discord
-        options.DefaultSignInScheme = "ExternalCookie";
-    })
-    .AddBearerToken(BearerTokenDefaults.AuthenticationScheme)
-    .AddCookie("ExternalCookie")
-    .AddDiscord(options =>
-    {
-        options.ClientId = builder.Configuration["Authentication:Discord:ClientId"]!;
-        options.ClientSecret = builder.Configuration["Authentication:Discord:ClientSecret"]!;
-        options.CallbackPath = "/signin-discord";
-        options.SaveTokens = true;
-
-        options.Scope.Add("identify");
-    });
 
 builder.Services.AddAuthorization();
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options => {
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.ExpireTimeSpan = TimeSpan.FromDays(7);
+        options.Events.OnRedirectToLogin = context => {
+            context.Response.StatusCode = 401;
+            return Task.CompletedTask;
+        };
+    });
+
+builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo("/keys"));
+
+builder.Services.Configure<ForwardedHeadersOptions>(options => {
+    options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 2;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+})
 
 var app = builder.Build();
 
@@ -45,6 +36,8 @@ var app = builder.Build();
 //app.UseHttpsRedirection();
 
 // Order matters: Authentication must come before Authorization
+app.UseForwardedHeaders();
+
 app.UseAuthentication();
 app.UseAuthorization();
 
