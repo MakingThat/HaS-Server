@@ -2,12 +2,14 @@
 
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
 
 builder.Services.AddControllers();
 
+builder.Services.AddOpenApi();
 
 builder.Services.AddAuthorization();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -33,6 +35,10 @@ builder.Services.Configure<ForwardedHeadersOptions>(options => {
 
 var app = builder.Build();
 
+
+app.MapOpenApi(
+    "/openapi.json"
+);
 
 //app.UseHttpsRedirection();
 
