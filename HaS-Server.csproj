@@ -8,7 +8,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AspNet.Security.OAuth.Discord" Version="10" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite" Version="11.0.0" />
   </ItemGroup>
 
 </Project>
